@@ -95,6 +95,15 @@
     <div class="drawer-content" id="drawer-content"></div>
   </aside>
 
+  <!-- Map style switcher -->
+  <div class="basemap-switch" id="basemap-switch">
+    <div class="bm-menu panel" id="bm-menu" role="radiogroup" aria-label="Map style" hidden></div>
+    <button class="bm-toggle panel" id="bm-toggle" type="button" aria-label="Change map style" aria-expanded="false" aria-controls="bm-menu" title="Map style">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+      <span id="bm-current">Grey</span>
+    </button>
+  </div>
+
   <div class="legend panel" id="legend" aria-label="AQI legend"></div>
   <div class="toast panel" id="notice" role="status" hidden></div>
 

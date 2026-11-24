@@ -11,16 +11,56 @@
   });
   const view = new MapView("map", { onSelect: selectCity });
 
-  /* ---------- theme ---------- */
+  /* ---------- theme & map style ---------- */
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* ignore */ } },
+  };
+
+  function renderBasemapMenu() {
+    const theme = document.documentElement.getAttribute("data-theme") || "light";
+    $("bm-menu").innerHTML = Object.entries(MapView.BASEMAPS).map(([key, s]) => `
+      <button type="button" role="radio" class="bm-option${key === view.basemap ? " active" : ""}" data-style="${key}"
+              aria-checked="${key === view.basemap}">
+        <img src="${MapView.thumbnail(key, theme)}" alt="" loading="lazy" width="64" height="64">
+        <span>${Aqi.escape(s.label)}</span>
+      </button>`).join("");
+    $("bm-current").textContent = MapView.BASEMAPS[view.basemap].label;
+  }
+
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     view.setTheme(theme);
+    renderBasemapMenu();
   }
+
+  view.basemap = MapView.BASEMAPS[store.get("aqi-basemap")] ? store.get("aqi-basemap") : "grey";
   applyTheme(document.documentElement.getAttribute("data-theme") || "light");
+
   $("theme-toggle").addEventListener("click", () => {
     const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    try { localStorage.setItem("aqi-theme", next); } catch (_) { /* ignore */ }
+    store.set("aqi-theme", next);
     applyTheme(next);
+  });
+
+  function setBasemapMenu(open) {
+    $("bm-menu").hidden = !open;
+    $("bm-toggle").setAttribute("aria-expanded", String(open));
+  }
+  $("bm-toggle").addEventListener("click", () => setBasemapMenu($("bm-menu").hidden));
+  $("bm-menu").addEventListener("click", (e) => {
+    const btn = e.target.closest(".bm-option");
+    if (!btn) return;
+    view.setBasemap(btn.dataset.style);
+    store.set("aqi-basemap", view.basemap);
+    renderBasemapMenu();
+    setBasemapMenu(false);
+  });
+  document.addEventListener("click", (e) => {
+    if (!$("bm-menu").hidden && !$("basemap-switch").contains(e.target)) setBasemapMenu(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("bm-menu").hidden) setBasemapMenu(false);
   });
 
   /* ---------- helpers ---------- */

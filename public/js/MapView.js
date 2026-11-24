@@ -5,12 +5,33 @@ class MapView {
     canada: [[42.0, -138.0], [63.0, -53.0]],
   };
 
-  // Esri Canvas basemaps: free, no API key (CARTO now watermarks non-localhost domains).
-  static TILES = {
-    light: ["World_Light_Gray_Base", "World_Light_Gray_Reference"],
-    dark: ["World_Dark_Gray_Base", "World_Dark_Gray_Reference"],
+  // Esri basemaps: free, no API key (CARTO now watermarks non-localhost domains).
+  // Each style = [base layer, optional label layer]; "grey" follows the light/dark theme.
+  static TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/{layer}/MapServer/tile/{z}/{y}/{x}";
+  static ESRI_ATTR = 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, USGS, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  static BASEMAPS = {
+    grey: {
+      label: "Grey",
+      layers: (theme) => theme === "dark"
+        ? ["Canvas/World_Dark_Gray_Base", "Canvas/World_Dark_Gray_Reference"]
+        : ["Canvas/World_Light_Gray_Base", "Canvas/World_Light_Gray_Reference"],
+      nativeZoom: 16,
+    },
+    streets: { label: "Streets", layers: () => ["World_Street_Map"], nativeZoom: 18 },
+    terrain: { label: "Terrain", layers: () => ["World_Topo_Map"], nativeZoom: 18 },
+    satellite: {
+      label: "Satellite",
+      layers: () => ["World_Imagery", "Reference/World_Boundaries_and_Places"],
+      nativeZoom: 18,
+      attribution: 'Imagery &copy; <a href="https://www.esri.com">Esri</a>, Maxar, Earthstar Geographics &mdash; labels &copy; Esri',
+    },
   };
-  static TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{layer}/MapServer/tile/{z}/{y}/{x}";
+
+  /** URL of one sample tile (Vancouver area) used for the style-picker thumbnails. */
+  static thumbnail(style, theme) {
+    const layer = MapView.BASEMAPS[style].layers(theme)[0];
+    return MapView.TILE_URL.replace("{layer}", layer).replace("{z}", 7).replace("{y}", 43).replace("{x}", 20);
+  }
 
   constructor(elementId, { onSelect } = {}) {
     this.onSelect = onSelect || (() => {});
@@ -19,6 +40,8 @@ class MapView {
     this.map.attributionControl.setPrefix(false);
 
     this.tiles = null;
+    this.theme = "light";
+    this.basemap = "grey";
     this.cities = [];
     this.markers = new Map();
     this.filter = "aqi";
@@ -31,17 +54,24 @@ class MapView {
   }
 
   setTheme(theme) {
+    this.theme = theme;
+    this._applyTiles();
+  }
+
+  setBasemap(style) {
+    this.basemap = MapView.BASEMAPS[style] ? style : "grey";
+    this._applyTiles();
+  }
+
+  _applyTiles() {
     if (this.tiles) this.tiles.forEach((t) => this.map.removeLayer(t));
-    const [base, labels] = MapView.TILES[theme] || MapView.TILES.light;
-    const opts = { maxZoom: 19, maxNativeZoom: 16 };
-    this.tiles = [
-      L.tileLayer(MapView.TILE_URL.replace("{layer}", base), {
-        ...opts,
-        attribution: 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      }),
-      L.tileLayer(MapView.TILE_URL.replace("{layer}", labels), opts),
-    ];
+    const style = MapView.BASEMAPS[this.basemap] || MapView.BASEMAPS.grey;
+    const opts = { maxZoom: 19, maxNativeZoom: style.nativeZoom };
+    this.tiles = style.layers(this.theme).map((layer, i) =>
+      L.tileLayer(MapView.TILE_URL.replace("{layer}", layer),
+        i === 0 ? { ...opts, attribution: style.attribution || MapView.ESRI_ATTR } : opts));
     this.tiles.forEach((t) => t.addTo(this.map));
+    this.map.getContainer().dataset.basemap = this.basemap;
   }
 
   setData(cities) {
