@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -29,10 +30,17 @@ class Database:
         self._sqlite_path = str(sqlite_path)
         self._conn: Any = None
         self._batch_depth = 0
+        # One connection per process; the lock stops concurrent requests (threads on
+        # Vercel / Flask dev server) from interleaving packets on it.
+        self._lock = threading.RLock()
 
     @contextmanager
     def batch(self):
         """Group many writes into one transaction (one commit at the end)."""
+        with self._lock:
+            yield from self._batch()
+
+    def _batch(self):
         conn = self.connection()
         if self.dialect == "mysql" and self._batch_depth == 0:
             conn.autocommit(False)
@@ -92,33 +100,36 @@ class Database:
         return sql.replace("?", "%s") if self.dialect == "mysql" else sql
 
     def execute(self, sql: str, params: Iterable = ()) -> None:
-        conn = self.connection()
-        cur = conn.cursor()
-        try:
-            cur.execute(self._sql(sql), tuple(params))
-        finally:
-            cur.close()
-        self._commit(conn)
+        with self._lock:
+            conn = self.connection()
+            cur = conn.cursor()
+            try:
+                cur.execute(self._sql(sql), tuple(params))
+            finally:
+                cur.close()
+            self._commit(conn)
 
     def executemany(self, sql: str, rows: list[tuple]) -> None:
         if not rows:
             return
-        conn = self.connection()
-        cur = conn.cursor()
-        try:
-            cur.executemany(self._sql(sql), rows)
-        finally:
-            cur.close()
-        self._commit(conn)
+        with self._lock:
+            conn = self.connection()
+            cur = conn.cursor()
+            try:
+                cur.executemany(self._sql(sql), rows)
+            finally:
+                cur.close()
+            self._commit(conn)
 
     def query(self, sql: str, params: Iterable = ()) -> list[dict]:
-        conn = self.connection()
-        cur = conn.cursor()
-        try:
-            cur.execute(self._sql(sql), tuple(params))
-            return [dict(row) for row in cur.fetchall()]
-        finally:
-            cur.close()
+        with self._lock:
+            conn = self.connection()
+            cur = conn.cursor()
+            try:
+                cur.execute(self._sql(sql), tuple(params))
+                return [dict(row) for row in cur.fetchall()]
+            finally:
+                cur.close()
 
     # dialect-specific statement builders
     def upsert(self, table: str, columns: list[str], keys: list[str]) -> str:

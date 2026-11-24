@@ -107,3 +107,15 @@ def test_admin_endpoint_requires_token(client):
                        headers={"Authorization": "Bearer secret"})
     assert resp.status_code == 200
     assert resp.get_json()["sources"][0]["enabled"] is False
+
+
+def test_concurrent_queries_share_connection_safely(tmp_path):
+    """Regression: parallel requests on one connection used to interleave packets (HTTP 500s)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    repo = CityRepository(Database("", sqlite_path=tmp_path / "t.db"))
+    DataScheduler(repo, [StubSource("openmeteo", 2, {"vancouver-bc": [r("pm25", 14.1, "µg/m³", "openmeteo")]})]).run_hourly()
+    facade = AirQualityFacade(repo)
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(lambda i: facade.search("van") if i % 2 else facade.get_map(), range(64)))
+    assert all(results)
