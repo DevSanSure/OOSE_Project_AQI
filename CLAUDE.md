@@ -15,7 +15,8 @@ Two separate paths:
 - **Read path:** browser (`public/`) → `GET /api/*` → Flask (`backend/app.py`, run on Vercel via `api/index.py`) → `AirQualityFacade` → `CityRepository` → MySQL. The read path never calls outside APIs.
 - **Write path:** GitHub Actions cron (`.github/workflows/collect.yml`, hourly at :07 UTC) → `python -m aqi.scheduler run` → `DataScheduler` → `DataSource` subclasses → `AQICalculator` → `CityRepository.save_readings()`.
 
-Hosting: Vercel (static `public/` + Python function), TiDB Cloud Serverless (MySQL), GitHub Actions. Local dev and tests use SQLite.
+Hosting: Vercel (static `public/` + Python function), TiDB Cloud Serverless (MySQL), GitHub Actions.
+Locally, the root `.env` sets `DATABASE_URL`, so local runs hit the PRODUCTION TiDB; without it they use a throwaway SQLite file. Tests always use in-memory SQLite.
 
 ## Class → pattern map (report-mandated; keep names and responsibilities)
 
@@ -29,7 +30,7 @@ Hosting: Vercel (static `public/` + Python function), TiDB Cloud Serverless (MyS
 | `City`, `Reading` | `backend/aqi/models.py` | City is composed of its Readings. |
 | `CityRepository`, `Database` | `backend/aqi/repository.py` | Repository. **Only place with SQL.** `Database` hides MySQL vs SQLite. |
 | `AirQualityFacade` | `backend/aqi/facade.py` | Facade. `get_map()`, `get_city(id)`, `search(name)` (+ admin source toggles). Flask calls only this. |
-| `MapView`, `CityPopup` | `public/js/` | Frontend classes from the class diagram. |
+| `MapView`, `CityPopup` | `public/js/` | Frontend classes from the class diagram (`CityPopup` renders the city detail drawer). |
 
 New data source = new `DataSource` subclass + register in `build_default_sources()` (`backend/aqi/sources/__init__.py`) + tests. Don't modify the scheduler to special-case a source.
 
@@ -51,12 +52,13 @@ backend/aqi/scheduler.py     DataScheduler + CLI: run | backfill | init
 backend/aqi/facade.py        AirQualityFacade (JSON shapes for the frontend)
 backend/data/cities.csv      Seed cities (name,province,lat,lon); id = slug "name-province"
 backend/tests/               pytest, in-memory SQLite, no network
-public/index.html            Page shell (search, pollutant filter, BC/Canada toggle, legend)
+public/index.html            Page shell: sidebar (search, pollutant chips, summary, ranking), drawer, legend, map-style button
+public/js/theme.js           `Aqi` helper: category lookup, softened display palette, short/long pollutant labels, escape(), timeAgo()
 public/js/api.js             AqiApi fetch wrapper
-public/js/MapView.js         Leaflet map + markers + filter + regions
-public/js/CityPopup.js       Popup HTML, 24 h SVG chart, escape()
-public/js/main.js            UI wiring, search, auto-refresh
-public/css/styles.css        Light/dark tokens, mobile layout
+public/js/MapView.js         Leaflet map, AQI markers, filter, regions, selection, Esri basemap styles (BASEMAPS)
+public/js/CityPopup.js       City detail drawer: gauge, advice, pollutant cards, 24 h SVG chart
+public/js/main.js            UI wiring: theme + map style (localStorage), sidebar summary/ranking, search, #city deep links, auto-refresh
+public/css/styles.css        Light/dark tokens, glass panels, markers, drawer, mobile layout
 .github/workflows/collect.yml Hourly collector (+ manual run/backfill/init)
 .github/workflows/test.yml    pytest on push/PR
 vercel.json, .vercelignore   Vercel auto-detects Flask (api/index.py) and routes all non-static paths to it; public/ served by CDN
@@ -81,7 +83,7 @@ Windows console: prefix with `PYTHONIOENCODING=utf-8` when printing API JSON (un
 - Never call OpenAQ / Open-Meteo from Flask routes. Never send API keys to the browser.
 - Don't change EPA breakpoint values or category colours without citing the EPA source; tests pin them.
 - Basemap = Esri Canvas tiles (no key). CARTO tiles look fine on localhost but show an "API KEY REQUIRED" watermark in production — always verify tiles with the prod Referer.
-- Frontend uses plain scripts (no build step). Escape any API text inserted as HTML with `CityPopup.escape`.
+- Frontend uses plain scripts (no build step). Escape any API text inserted as HTML with `Aqi.escape`. Display colours come from `Aqi.palette` (softened EPA hues); the API's EPA `colour` fields are kept for API consumers.
 - AQI simplification (latest hourly value, not 24 h / 8 h averages) is intentional and documented; keep it unless asked.
-- Local `backend/aqi_local.db` and `.env` are gitignored; never commit them.
+- `.env`, `.vercel/` and local `backend/aqi_local.db` are gitignored; never commit them.
 - Don't commit or push unless the user asks.

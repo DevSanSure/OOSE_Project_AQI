@@ -2,5 +2,6 @@
 backend/tests
 backend/*.db
 *.md
-!README.md
-.env
+.env*
+pytest.ini
+requirements-dev.txt

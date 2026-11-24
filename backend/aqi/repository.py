@@ -189,10 +189,6 @@ class CityRepository:
     def __init__(self, db: Database) -> None:
         self._db = db
 
-    @property
-    def dialect(self) -> str:
-        return self._db.dialect
-
     def batch(self):
         """Context manager: perform many saves in one database transaction."""
         return self._db.batch()

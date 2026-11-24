@@ -1,11 +1,15 @@
+# secrets / local env (keep the template)
 .env
+.env.*
+!.env.example
+
+# python
 __pycache__/
 *.pyc
 .pytest_cache/
-backend/aqi_local.db
-.vercel
 .venv/
 venv/
 
+# local data & tooling
+backend/aqi_local.db
 .vercel
-.env*
