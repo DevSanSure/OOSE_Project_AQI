@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Canada Air Quality Map</title>
+  <meta name="description" content="Live, colour-coded air quality (AQI) map for major Canadian cities and British Columbia, updated hourly.">
+  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2334c759'/><circle cx='16' cy='16' r='6' fill='white'/></svg>">
+  <script>
+    // Apply saved/system theme before paint to avoid a flash.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("aqi-theme"); } catch (e) {}
+      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="map" aria-label="Air quality map"></div>
+
+  <!-- Sidebar: search, filters, summary, rankings -->
+  <aside class="sidebar panel" id="sidebar" aria-label="Controls">
+    <header class="sb-head">
+      <div class="logo" aria-hidden="true"></div>
+      <div class="sb-title">
+        <h1>Canada Air Quality</h1>
+        <p class="status"><span class="live-dot" aria-hidden="true"></span><span id="status">Loading latest readings…</span></p>
+      </div>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle theme">
+        <svg class="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1.5 12h3M19.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/></svg>
+      </button>
+      <button class="icon-btn sb-collapse" id="sidebar-toggle" type="button" aria-label="Show or hide panel" aria-expanded="true">
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </header>
+
+    <div class="search" role="search">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search-input" type="search" placeholder="Search 145 cities…" autocomplete="off" spellcheck="false"
+             aria-label="Search for a city" aria-controls="search-results" aria-expanded="false">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+    </div>
+
+    <div class="sb-body" id="sidebar-body">
+      <section>
+        <div class="section-label">Pollutant</div>
+        <div class="chips" id="pollutant-chips" role="radiogroup" aria-label="Filter by pollutant"></div>
+      </section>
+
+      <section class="summary">
+        <div class="summary-top">
+          <div>
+            <div class="section-label" id="summary-label">Average AQI</div>
+            <div class="summary-value"><span id="summary-aqi">–</span><span class="summary-cat" id="summary-cat"></span></div>
+          </div>
+          <div class="segmented" role="group" aria-label="Region">
+            <button type="button" data-region="bc" class="active">BC</button>
+            <button type="button" data-region="canada">Canada</button>
+          </div>
+        </div>
+        <div class="dist-bar" id="dist-bar" aria-label="Cities by category"></div>
+        <div class="dist-legend" id="dist-legend"></div>
+      </section>
+
+      <section class="ranking">
+        <div class="ranking-head">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-rank="worst" class="active" aria-selected="true">Most polluted</button>
+            <button type="button" role="tab" data-rank="best" aria-selected="false">Cleanest</button>
+          </div>
+        </div>
+        <ol class="rank-list" id="rank-list"></ol>
+      </section>
+
+      <footer class="sb-foot">Data: OpenAQ (measured) · Open-Meteo (modelled) · US EPA AQI</footer>
+    </div>
+  </aside>
+
+  <!-- City detail drawer (CityPopup) -->
+  <aside class="drawer panel" id="drawer" aria-label="City details" aria-hidden="true">
+    <button class="icon-btn drawer-close" id="drawer-close" type="button" aria-label="Close details">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div class="drawer-grip" aria-hidden="true"></div>
+    <div class="drawer-content" id="drawer-content"></div>
+  </aside>
+
+  <div class="legend panel" id="legend" aria-label="AQI legend"></div>
+  <div class="toast panel" id="notice" role="status" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/CityPopup.js"></script>
+  <script src="js/MapView.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

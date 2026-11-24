@@ -1,0 +1,6 @@
+.github
+backend/tests
+backend/*.db
+*.md
+!README.md
+.env
