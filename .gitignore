@@ -6,3 +6,6 @@ backend/aqi_local.db
 .vercel
 .venv/
 venv/
+
+.vercel
+.env*

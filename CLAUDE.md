@@ -59,7 +59,7 @@ public/js/main.js            UI wiring, search, auto-refresh
 public/css/styles.css        Light/dark tokens, mobile layout
 .github/workflows/collect.yml Hourly collector (+ manual run/backfill/init)
 .github/workflows/test.yml    pytest on push/PR
-vercel.json, .vercelignore   /api/* → api/index; public/ static
+vercel.json, .vercelignore   Vercel auto-detects Flask (api/index.py) and routes all non-static paths to it; public/ served by CDN
 pytest.ini                   pythonpath = backend
 ```
 

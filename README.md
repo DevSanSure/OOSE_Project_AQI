@@ -33,15 +33,15 @@ Read in `backend/aqi/config.py` (`database_url()`, `openaq_api_key()`, `admin_to
 1. **TiDB:** free Serverless cluster → `CREATE DATABASE aqi;` → build `DATABASE_URL`.
 2. **GitHub:** repo public (unlimited Actions minutes); add Actions secrets. Then trigger the collector:
    `gh workflow run collect.yml -f command=backfill` then `-f command=run`. Cron then runs hourly at :07 UTC.
-3. **Vercel:** import repo, Framework Preset **Other**, no build command, output = `public/` (auto-detected),
-   Python function at `api/index.py` (deps from root `requirements.txt`). Add env vars → deploy.
+3. **Vercel:** already linked (`.vercel/`, gitignored). Framework auto-detected as **Flask** (entry `api/index.py`,
+   deps from root `requirements.txt`, `public/` served by CDN). Add env vars → deploy.
    CLI alternative: `vercel link`, `vercel env add DATABASE_URL production`, `vercel --prod`.
 4. Verify per TEST.md §3 (`/api/health`, `/api/sources`, `/api/map`).
 
 Hosting notes:
 - Vercel Hobby cron is daily-only, so the hourly collector deliberately runs on GitHub Actions, not Vercel.
 - GitHub disables scheduled workflows after 60 days with no repo activity; re-enable in the Actions tab.
-- `vercel.json` rewrites `/api/(.*)` → `/api/index`; Flask routes keep the `/api/` prefix.
+- Vercel auto-detects Flask from `api/index.py` and sends every non-static request to it. Do NOT add a rewrite to `/api/index` in `vercel.json` (Flask then sees `/api/index` and every route 404s). Project: `canada-aqi-map` (team scrazytubes-projects), prod URL https://canada-aqi-map.vercel.app, auto-deploys on push to main.
 - API responses set `Cache-Control: s-maxage=300` (search 600) so the Vercel CDN absorbs most traffic.
 
 ## Dependencies
