@@ -80,6 +80,7 @@ Windows console: prefix with `PYTHONIOENCODING=utf-8` when printing API JSON (un
 - Timestamps are stored as ISO-8601 UTC strings (`YYYY-MM-DDTHH:MM:SSZ`); compare as strings.
 - Never call OpenAQ / Open-Meteo from Flask routes. Never send API keys to the browser.
 - Don't change EPA breakpoint values or category colours without citing the EPA source; tests pin them.
+- Basemap = Esri Canvas tiles (no key). CARTO tiles look fine on localhost but show an "API KEY REQUIRED" watermark in production — always verify tiles with the prod Referer.
 - Frontend uses plain scripts (no build step). Escape any API text inserted as HTML with `CityPopup.escape`.
 - AQI simplification (latest hourly value, not 24 h / 8 h averages) is intentional and documented; keep it unless asked.
 - Local `backend/aqi_local.db` and `.env` are gitignored; never commit them.

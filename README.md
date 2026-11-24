@@ -53,4 +53,4 @@ Hosting notes:
 |---|---|---|
 | OpenAQ v3 `https://api.openaq.org/v3` | `X-API-Key` header | 60 req/min, 2,000/h → 1.1 s spacing; HTTP 429 retried with backoff |
 | Open-Meteo Air Quality `https://air-quality-api.open-meteo.com/v1/air-quality` | none | Non-commercial free tier; batched 50 coordinates/request |
-| OpenStreetMap tiles | none | Attribution required (set in `MapView.js`) |
+| Esri Canvas basemap tiles (`server.arcgisonline.com`, light/dark gray + reference labels) | none | Attribution required (set in `MapView.js`). Do NOT use CARTO basemaps: they watermark "API KEY REQUIRED" on non-localhost domains |

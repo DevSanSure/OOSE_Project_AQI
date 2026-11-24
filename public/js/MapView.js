@@ -5,10 +5,12 @@ class MapView {
     canada: [[42.0, -138.0], [63.0, -53.0]],
   };
 
+  // Esri Canvas basemaps: free, no API key (CARTO now watermarks non-localhost domains).
   static TILES = {
-    light: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    dark: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    light: ["World_Light_Gray_Base", "World_Light_Gray_Reference"],
+    dark: ["World_Dark_Gray_Base", "World_Dark_Gray_Reference"],
   };
+  static TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{layer}/MapServer/tile/{z}/{y}/{x}";
 
   constructor(elementId, { onSelect } = {}) {
     this.onSelect = onSelect || (() => {});
@@ -29,12 +31,17 @@ class MapView {
   }
 
   setTheme(theme) {
-    if (this.tiles) this.map.removeLayer(this.tiles);
-    this.tiles = L.tileLayer(MapView.TILES[theme] || MapView.TILES.light, {
-      maxZoom: 19,
-      subdomains: "abcd",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    }).addTo(this.map);
+    if (this.tiles) this.tiles.forEach((t) => this.map.removeLayer(t));
+    const [base, labels] = MapView.TILES[theme] || MapView.TILES.light;
+    const opts = { maxZoom: 19, maxNativeZoom: 16 };
+    this.tiles = [
+      L.tileLayer(MapView.TILE_URL.replace("{layer}", base), {
+        ...opts,
+        attribution: 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }),
+      L.tileLayer(MapView.TILE_URL.replace("{layer}", labels), opts),
+    ];
+    this.tiles.forEach((t) => t.addTo(this.map));
   }
 
   setData(cities) {
