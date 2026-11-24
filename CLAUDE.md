@@ -59,6 +59,7 @@ public/js/MapView.js         Leaflet map, AQI markers, filter, regions, selectio
 public/js/CityPopup.js       City detail drawer: gauge, advice, pollutant cards, 24 h SVG chart
 public/js/main.js            UI wiring: theme + map style (localStorage), sidebar summary/ranking, search, #city deep links, auto-refresh
 public/css/styles.css        Light/dark tokens, glass panels, markers, drawer, mobile layout
+docs/Project_Reference.pdf   Team reference PDF: folder/file guide + every calculation. Regenerate if files or formulas change
 .github/workflows/collect.yml Hourly collector (+ manual run/backfill/init)
 .github/workflows/test.yml    pytest on push/PR
 vercel.json, .vercelignore   Vercel auto-detects Flask (api/index.py) and routes all non-static paths to it; public/ served by CDN
