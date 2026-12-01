@@ -61,6 +61,18 @@ def test_failing_source_falls_back(repo):
     assert statuses["openaq"].startswith("error")
 
 
+def test_unconfigured_source_is_recorded_as_skipped(repo):
+    unconfigured = StubSource("openaq", 1, {"vancouver-bc": [r("pm25", 40.0, "µg/m³", "openaq")]})
+    unconfigured.enabled = False  # what a missing API key does
+    backup = StubSource("openmeteo", 2, {"vancouver-bc": [r("pm25", 5.0, "µg/m³", "openmeteo")]})
+    summary = DataScheduler(repo, [unconfigured, backup]).run_hourly()
+    assert summary.source_status["openaq"] == "skipped: not configured"
+    assert repo.find_by_id("vancouver-bc").reading_for("pm25").source == "openmeteo"
+    statuses = {s["name"]: s for s in repo.get_sources()}
+    assert statuses["openaq"]["last_status"] == "skipped: not configured"
+    assert statuses["openaq"]["last_run"] is not None
+
+
 def test_admin_can_disable_source(repo):
     primary = StubSource("openaq", 1, {"vancouver-bc": [r("pm25", 40.0, "µg/m³", "openaq")]})
     scheduler = DataScheduler(repo, [primary])

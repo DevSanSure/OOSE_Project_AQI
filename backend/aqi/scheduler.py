@@ -57,6 +57,12 @@ class DataScheduler:
         summary = RunSummary(cities_total=len(cities))
         merged: dict[str, dict[str, Reading]] = {c.id: {} for c in cities}
 
+        for source in self._sources:
+            if not source.enabled:  # e.g. missing API key: say so instead of leaving last_run empty
+                log.warning("source %s skipped: not configured", source.name)
+                summary.source_status[source.name] = "skipped: not configured"
+                self._repo.record_source_run(source.name, "skipped: not configured")
+
         for source in self.active_sources():
             try:
                 results = source.collect(cities)

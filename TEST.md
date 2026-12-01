@@ -6,7 +6,7 @@ Always report actual command output; if a step can't run (no credentials, no net
 ## 1. Unit/integration suite — run after every change
 
 ```bash
-python -m pytest -q        # from repo root; currently 47 tests, ~1 s, no network, in-memory SQLite
+python -m pytest -q        # from repo root; currently 48 tests, ~1 s, no network, in-memory SQLite
 ```
 
 | File | What it pins |
