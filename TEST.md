@@ -15,6 +15,20 @@ python -m pytest -q        # from repo root; currently 48 tests, ~1 s, no networ
 | `backend/tests/test_sources.py` | `_validate` (stale >3 h, negative, NaN, unknown pollutant, newest wins), Open-Meteo + OpenAQ adapters, nearest-fresh-station assignment, OpenAQ disabled without key |
 | `backend/tests/test_scheduler_and_api.py` | Priority merge + gap fill, fallback when a source raises, admin enable/disable, all API routes, 404, admin 401 |
 
+### Use cases → tests
+
+The 7 use cases from the use case diagram (3 actors: Visitor, Scheduler, Admin) and where each is tested.
+
+| # | Use case | Actor | Automated tests | Manual check |
+|---|---|---|---|---|
+| 1 | View AQI map | Visitor | `test_api_map` | §5 markers + legend |
+| 2 | View city details (extends 1) | Visitor | `test_api_city_and_history` | §5 drawer: gauge, advice, pollutant cards, 24 h chart |
+| 3 | Search for a city | Visitor | `test_api_search` | §5 search box, "van" → Vancouver first |
+| 4 | Filter by pollutant | Visitor | — (frontend only, `MapView.setFilter`) | §5 pollutant chips recolour markers |
+| 5 | Collect air quality data | Scheduler | `test_template_method_validates_readings`, `test_openmeteo_adapter_normalizes_json`, `test_openaq_assigns_nearest_fresh_station_and_normalizes`, `test_openaq_disabled_without_key`, `test_higher_priority_source_wins_and_backup_fills_gaps`, `test_failing_source_falls_back`, `test_unconfigured_source_is_recorded_as_skipped`, `test_concurrent_queries_share_connection_safely` | §3 scheduled run in production |
+| 6 | Convert readings to AQI (included by 5) | Scheduler | `test_pm25_2024_breakpoints`, `test_pm25_truncates_to_one_decimal`, `test_other_pollutant_breakpoints`, `test_unit_conversion_ugm3_to_ppb`, `test_rejects_unknown_input`, `test_overall_aqi_is_max_subindex_and_dominant`, `test_no_readings_gives_none`, `test_categories`, `test_category_colours` | Worked example in CLAUDE.md |
+| 7 | Manage data sources | Admin | `test_admin_can_disable_source`, `test_admin_endpoint_requires_token` | §4 admin toggle |
+
 Rules for new tests:
 - No network calls. Subclass `DataSource` with a stub (see `StubSource` / `FakeSource`) or feed raw JSON to `normalize()`.
 - Use `CityRepository(Database("", sqlite_path=":memory:"))` and `create_app(AirQualityFacade(repo))`.

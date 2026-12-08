@@ -34,6 +34,54 @@ Locally, the root `.env` sets `DATABASE_URL`, so local runs hit the PRODUCTION T
 
 New data source = new `DataSource` subclass + register in `build_default_sources()` (`backend/aqi/sources/__init__.py`) + tests. Don't modify the scheduler to special-case a source.
 
+## AQI calculations (`backend/aqi/aqi_calculator.py`)
+
+All maths lives in `AQICalculator`; the breakpoint table and formula are private. Source: U.S. EPA AQI
+Technical Assistance Document, with the February 2024 PM2.5 update. Steps for one city:
+
+1. **Unit conversion** (`to_standard_unit`) to µg/m³ for PM2.5/PM10, ppb for O3/NO2/SO2, ppm for CO:
+   - µg/m³ → ppb: `ppb = µg/m³ × 24.45 / MW` (24.45 L/mol = molar volume at 25 °C, 1 atm)
+   - mg/m³ → ppb: `ppb = mg/m³ × 1000 × 24.45 / MW`; ppm → ppb: `× 1000`; CO is then divided by 1000 to give ppm
+   - Molecular weights (MW): O3 48.00, NO2 46.01, SO2 64.07, CO 28.01
+2. **Truncation** (EPA rule) before lookup: PM2.5 and CO to 1 decimal; PM10, O3, NO2, SO2 to whole numbers.
+3. **Sub-index** by linear interpolation in the band that contains the concentration C:
+   `I = (I_hi − I_lo) / (C_hi − C_lo) × (C − C_lo) + I_lo`, rounded half up to an integer.
+   Truncation keeps values out of the gaps between bands (PM2.5 9.05 → 9.0 → AQI 50); as a safeguard, a value
+   that still falls in a gap snaps to the start of the upper band. Above the table → 500.
+4. **Overall AQI = highest sub-index**; that pollutant is the *dominant pollutant* (ties go to the earlier one in
+   `POLLUTANTS` order). No valid readings → AQI is `None` (city shown grey).
+5. **Category** (`AQICategory.for_aqi`) from the AQI.
+
+Breakpoints (C_lo–C_hi → I_lo–I_hi):
+
+| AQI band | PM2.5 µg/m³ | PM10 µg/m³ | O3 ppb (8 h) | NO2 ppb | SO2 ppb | CO ppm |
+|---|---|---|---|---|---|---|
+| 0–50 | 0.0–9.0 | 0–54 | 0–54 | 0–53 | 0–35 | 0.0–4.4 |
+| 51–100 | 9.1–35.4 | 55–154 | 55–70 | 54–100 | 36–75 | 4.5–9.4 |
+| 101–150 | 35.5–55.4 | 155–254 | 71–85 | 101–360 | 76–185 | 9.5–12.4 |
+| 151–200 | 55.5–125.4 | 255–354 | 86–105 | 361–649 | 186–304 | 12.5–15.4 |
+| 201–300 | 125.5–225.4 | 355–424 | 106–200 | 650–1249 | 305–604 | 15.5–30.4 |
+| 301–500 | 225.5–325.4 | 425–604 | 201–604 | 1250–2049 | 605–1004 | 30.5–50.4 |
+
+Categories (EPA colours; the frontend displays softened versions from `Aqi.palette`):
+
+| AQI | Category | EPA colour |
+|---|---|---|
+| 0–50 | Good | #00E400 |
+| 51–100 | Moderate | #FFFF00 |
+| 101–150 | Unhealthy for Sensitive Groups | #FF7E00 |
+| 151–200 | Unhealthy | #FF0000 |
+| 201–300 | Very Unhealthy | #8F3F97 |
+| 301–500 | Hazardous | #7E0023 |
+
+Worked example: PM2.5 = 20.0 µg/m³ → band 9.1–35.4 (AQI 51–100) →
+`I = (100 − 51) / (35.4 − 9.1) × (20.0 − 9.1) + 51 = 1.863 × 10.9 + 51 = 71.31 → 71`.
+O3 = 0.030 ppm → 30 ppb → `50 / 54 × 30 = 27.8 → 28`. City AQI = max(71, 28) = **71, Moderate, dominant PM2.5**.
+
+Documented simplification: the tables are applied to the **latest hourly value**, not the official 24-hour (PM)
+or 8-hour (O3, CO) averages. When two sources report the same pollutant, the higher-priority source's value is
+used (OpenAQ measured over Open-Meteo modelled) — see `DataScheduler`.
+
 ## Folder map
 
 ```
